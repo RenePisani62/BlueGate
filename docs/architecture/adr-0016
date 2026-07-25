@@ -1,0 +1,40 @@
+ADR-016
+
+Title: Introduce Alert Service Layer and Alert Details Investigation Page
+
+Status
+
+Accepted
+
+Context
+
+BlueGate previously exposed alert information directly from the repository to the dashboard through the health provider. As investigation capabilities expanded, alert retrieval required its own application service to avoid coupling alert operations to dashboard health.
+
+Decision
+
+Introduced an AlertService and IAlertService abstraction.
+
+Added:
+
+GetAlertCount()
+GetLatestAlert()
+GetAlertById(string id)
+
+The Alert Details page now retrieves alerts through the service layer rather than directly from the repository.
+
+Consequences
+Benefits
+Clear separation of concerns.
+Alert operations have a dedicated service.
+UI remains unaware of SQLite implementation.
+Foundation established for:
+Alert History
+Filtering
+SignalR
+Search
+Export
+Future Work
+Alert History page
+Alert filtering
+Real-time notifications
+Analyst workflow

@@ -226,3 +226,31 @@ Services assemble dashboard models.
 Pages display data only.
 
 This separation allows future UI changes without altering repository logic.
+
+Architecture Guide Addition
+Alert Investigation Flow
+Sysmon
+      │
+      ▼
+Detection Engine
+      │
+      ▼
+AlertRepository
+      │
+      ▼
+SQLite Database
+      │
+      ▼
+AlertService
+      │
+      ▼
+Alert Details Page
+      │
+      ▼
+SOC Analyst
+Design Principles
+Pages never execute SQL.
+Services coordinate application behaviour.
+Repositories perform data access.
+SQLite remains hidden behind repository abstractions.
+AlertService acts as the application boundary for alert operations.

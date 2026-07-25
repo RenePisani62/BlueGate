@@ -1,0 +1,20 @@
+Journal (2026-07-25)
+
+Today's major milestone was the completion of the first alert investigation workflow.
+
+Implemented:
+
+IAlertService
+AlertService
+Repository support for alert retrieval by ID
+Dependency Injection registration
+Alert Details Razor Page
+Dashboard navigation to Alert Details
+Back navigation to Dashboard
+
+Verified successful end-to-end data flow from SQLite through the repository and service layers to the Razor UI.
+
+A significant amount of time was spent resolving interface implementation issues and restoring AlertRepository after accidental method removal. The compiler proved invaluable in identifying contract violations and guiding implementation.
+
+The feature was successfully demonstrated by selecting the latest alert from the dashboard and navigating to a detailed investigation page displaying process, network and MITRE ATT&CK information.
+

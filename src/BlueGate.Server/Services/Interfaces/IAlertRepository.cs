@@ -7,4 +7,6 @@ public interface IAlertRepository
     int GetAlertCount();
 
     AlertSummary? GetLatestAlert();
+
+    AlertSummary? GetAlertById(string id);
 }

@@ -1,0 +1,96 @@
+@page
+@model BlueGate.Server.Pages.Alerts.DetailsModel
+
+@{
+    ViewData["Title"] = "Alert Details";
+}
+
+<div class="container mt-4">
+
+    <div class="mb-4">
+        <a asp-page="/Index" class="btn btn-outline-secondary">
+            ← Back to Dashboard
+        </a>
+    </div>
+
+    <h1>Alert Details</h1>
+
+    @if (Model.Alert is not null)
+    {
+        <div class="card mt-4">
+            <div class="card-header">
+                <strong>@Model.Alert.RuleName</strong>
+            </div>
+
+            <div class="card-body">
+
+                <h5 class="card-title">
+                    Severity: @Model.Alert.Severity
+                </h5>
+
+                <p class="card-text">
+                    @Model.Alert.Description
+                </p>
+
+                <hr />
+
+                <h5>Alert Information</h5>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Alert ID</dt>
+                    <dd class="col-sm-9">@Model.Alert.Id</dd>
+
+                    <dt class="col-sm-3">Event Record ID</dt>
+                    <dd class="col-sm-9">@Model.Alert.EventRecordId</dd>
+
+                    <dt class="col-sm-3">Timestamp</dt>
+                    <dd class="col-sm-9">@Model.Alert.Timestamp</dd>
+                </dl>
+
+                <hr />
+
+                <h5>Process</h5>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Process Image</dt>
+                    <dd class="col-sm-9">@Model.Alert.ProcessImage</dd>
+
+                    <dt class="col-sm-3">User</dt>
+                    <dd class="col-sm-9">@Model.Alert.UserName</dd>
+                </dl>
+
+                <hr />
+
+                <h5>Network</h5>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Destination IP</dt>
+                    <dd class="col-sm-9">@Model.Alert.DestinationIp</dd>
+
+                    <dt class="col-sm-3">Destination Port</dt>
+                    <dd class="col-sm-9">@Model.Alert.DestinationPort</dd>
+                </dl>
+
+                <hr />
+
+                <h5>MITRE ATT&amp;CK</h5>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Technique</dt>
+                    <dd class="col-sm-9">
+                        @Model.Alert.MitreTechniqueId —
+                        @Model.Alert.MitreTechniqueName
+                    </dd>
+
+                    <dt class="col-sm-3">Tactic</dt>
+                    <dd class="col-sm-9">
+                        @Model.Alert.MitreTacticId —
+                        @Model.Alert.MitreTacticName
+                    </dd>
+                </dl>
+
+            </div>
+        </div>
+    }
+
+</div>

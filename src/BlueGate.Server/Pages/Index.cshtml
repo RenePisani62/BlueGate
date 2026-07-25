@@ -58,6 +58,12 @@
             <strong>Time:</strong>
             @Model.Health.LatestAlert.Timestamp
         </p>
+
+        <a asp-page="/Alerts/Details"
+            asp-route-id="@Model.Health.LatestAlert.Id"
+            class="btn btn-primary">
+            View Details
+</a>
     </section>
 }
 else
