@@ -12,6 +12,7 @@ public class BlueGateAgent
 {
     private readonly SysmonReader _sysmonReader;
     private readonly DetectionEngine _detectionEngine;
+    private readonly BehaviourEngine _behaviourEngine;
     private readonly AlertRepository _alertRepository;
     private readonly ConsoleDashboard _dashboard;
     private readonly ConfigurationRepository _configurationRepository;
@@ -25,6 +26,7 @@ public class BlueGateAgent
     {
         _sysmonReader = new SysmonReader();
         _detectionEngine = new DetectionEngine();
+        _behaviourEngine = new BehaviourEngine();
 
         _databasePath = Path.Combine(
             AppContext.BaseDirectory,
@@ -103,10 +105,23 @@ public class BlueGateAgent
 
         var events = _sysmonReader.GetNetworkEventsAfter(
     _lastProcessedEventRecordId);
+    foreach (var networkEvent in events)
+{
+    Console.WriteLine(
+        $"[Telemetry] Record={networkEvent.EventRecordId} | " +
+        $"Image={networkEvent.Image ?? "<missing>"} | " +
+        $"ProcessGuid={networkEvent.ProcessGuid ?? "<missing>"} | " +
+        $"Destination={networkEvent.DestinationIp}:" +
+        $"{networkEvent.DestinationPort}");
+}
     if (events.Count > 0)
 {
     _lastProcessedEventRecordId =
         events.Max(networkEvent => networkEvent.EventRecordId);
+}
+foreach (var networkEvent in events)
+{
+    _behaviourEngine.GetOrCreate(networkEvent);
 }
 
        //  Console.WriteLine(

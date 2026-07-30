@@ -254,3 +254,34 @@ Services coordinate application behaviour.
 Repositories perform data access.
 SQLite remains hidden behind repository abstractions.
 AlertService acts as the application boundary for alert operations.
+
+Architecture Notes
+BehaviourEngine
+
+The BehaviourEngine is now the behavioural memory of BlueGate.
+
+Responsibilities:
+
+Receive telemetry.
+Identify running processes.
+Create new ProcessContext objects.
+Retrieve existing contexts.
+Maintain behavioural state.
+
+It is not responsible for generating alerts.
+
+DetectionEngine
+
+DetectionEngine remains responsible for evaluating behaviour and determining whether an alert should be generated.
+
+Keeping these responsibilities separate will simplify future rule development.
+
+Process Identity
+
+A Sysmon ProcessGuid uniquely identifies one running process.
+
+One process may generate many events.
+
+Those events should all contribute to the same ProcessContext.
+
+Parent/child relationships are separate and will be introduced once Event ID 1 is incorporated into BlueGate.

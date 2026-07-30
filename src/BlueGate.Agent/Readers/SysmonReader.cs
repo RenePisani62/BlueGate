@@ -72,18 +72,25 @@ public List<SysmonNetworkEvent> GetNetworkEventsAfter(
                 : null;
         }
 
-        results.Add(new SysmonNetworkEvent
-        {
-            EventRecordId = record.RecordId ?? 0,
-            TimeCreated = record.TimeCreated ?? DateTime.MinValue,
-            Image = Get("Image"),
-            User = Get("User"),
-            SourceIp = Get("SourceIp"),
-            SourcePort = Get("SourcePort"),
-            DestinationIp = Get("DestinationIp"),
-            DestinationPort = Get("DestinationPort"),
-            Protocol = Get("Protocol")
-        });
+       results.Add(new SysmonNetworkEvent
+{
+    EventRecordId = record.RecordId ?? 0,
+    TimeCreated = record.TimeCreated ?? DateTime.MinValue,
+
+    ProcessGuid = Get("ProcessGuid"),
+
+    ProcessId = int.TryParse(Get("ProcessId"), out var processId)
+        ? processId
+        : null,
+
+    Image = Get("Image"),
+    User = Get("User"),
+    SourceIp = Get("SourceIp"),
+    SourcePort = Get("SourcePort"),
+    DestinationIp = Get("DestinationIp"),
+    DestinationPort = Get("DestinationPort"),
+    Protocol = Get("Protocol")
+});
     }
 
     return results;
@@ -139,18 +146,25 @@ public List<SysmonNetworkEvent> GetNetworkEventsAfter(
                 return data.TryGetValue(key, out var value) ? value : null;
             }
 
-            results.Add(new SysmonNetworkEvent
-            {
-                EventRecordId = record.RecordId ?? 0,
-                TimeCreated = record.TimeCreated ?? DateTime.MinValue,
-                Image = Get("Image"),
-                User = Get("User"),
-                SourceIp = Get("SourceIp"),
-                SourcePort = Get("SourcePort"),
-                DestinationIp = Get("DestinationIp"),
-                DestinationPort = Get("DestinationPort"),
-                Protocol = Get("Protocol")
-            });
+           results.Add(new SysmonNetworkEvent
+{
+    EventRecordId = record.RecordId ?? 0,
+    TimeCreated = record.TimeCreated ?? DateTime.MinValue,
+
+    ProcessGuid = Get("ProcessGuid"),
+
+    ProcessId = int.TryParse(Get("ProcessId"), out var processId)
+        ? processId
+        : null,
+
+    Image = Get("Image"),
+    User = Get("User"),
+    SourceIp = Get("SourceIp"),
+    SourcePort = Get("SourcePort"),
+    DestinationIp = Get("DestinationIp"),
+    DestinationPort = Get("DestinationPort"),
+    Protocol = Get("Protocol")
+});
         }
 
         return results;
