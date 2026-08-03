@@ -6,6 +6,7 @@ using BlueGate.Agent.Presentation;
 using System.Diagnostics;
 using BlueGate.Agent.Health;
 
+
 namespace BlueGate.Agent.Services;
 
 public class BlueGateAgent
@@ -19,8 +20,11 @@ public class BlueGateAgent
     private readonly string _databasePath;
     private readonly DateTime _startedAt = DateTime.Now;
     private readonly HealthMonitor _healthMonitor;
+    
 
     private long _lastProcessedEventRecordId;
+
+    
 
     public BlueGateAgent()
     {
@@ -28,6 +32,7 @@ public class BlueGateAgent
         _detectionEngine = new DetectionEngine();
         _behaviourEngine = new BehaviourEngine();
 
+        
         _databasePath = Path.Combine(
             AppContext.BaseDirectory,
             "Data",
@@ -105,15 +110,7 @@ public class BlueGateAgent
 
         var events = _sysmonReader.GetNetworkEventsAfter(
     _lastProcessedEventRecordId);
-    foreach (var networkEvent in events)
-{
-    Console.WriteLine(
-        $"[Telemetry] Record={networkEvent.EventRecordId} | " +
-        $"Image={networkEvent.Image ?? "<missing>"} | " +
-        $"ProcessGuid={networkEvent.ProcessGuid ?? "<missing>"} | " +
-        $"Destination={networkEvent.DestinationIp}:" +
-        $"{networkEvent.DestinationPort}");
-}
+   
     if (events.Count > 0)
 {
     _lastProcessedEventRecordId =
@@ -180,6 +177,9 @@ var cycleResult = new AgentCycleResult
     
 _dashboard.DisplayCycle(cycleResult);
     // Console.WriteLine("BlueGate Agent Finished.");
+_dashboard.DisplayBehaviour(
+    _behaviourEngine.GetTrackedProcesses());
+    
     }
 
     private void DisplayAlert(Models.Alert alert)

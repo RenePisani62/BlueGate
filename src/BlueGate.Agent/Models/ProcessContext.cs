@@ -18,6 +18,7 @@ public class ProcessContext
     public List<string> Children { get; } = new();
 
     public int Confidence { get; set; }
+    public List<string> ConfidenceReasons { get; } = new();
     public int NetworkEventCount { get; set; }
 
     public List<string> MitreTechniques { get; } = new();

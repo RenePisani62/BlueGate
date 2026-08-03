@@ -104,8 +104,103 @@ public class ConsoleDashboard
         Console.WriteLine("====================================================");
         Console.WriteLine();
     }
+public void DisplayBehaviour(IEnumerable<ProcessContext> processes)
+{
+    var trackedProcesses = processes
+        .OrderByDescending(process => process.LastSeen)
+        .ToList();
 
-    private static void WriteValue(
+    var displayedAt = DateTime.Now;
+
+    Console.WriteLine(
+        "================ Behaviour Engine ================");
+
+    Console.WriteLine();
+
+    Console.WriteLine(
+        $"Current Time       : {DateTime.Now:HH:mm:ss}");
+
+    Console.WriteLine(
+        $"Processes Tracked  : {trackedProcesses.Count}");
+
+    if (trackedProcesses.Count == 0)
+    {
+        Console.WriteLine(
+            "No processes are currently being tracked.");
+
+        Console.WriteLine();
+
+        return;
+    }
+
+    Console.WriteLine(
+        $"Newest Activity    : " +
+        $"{trackedProcesses.First().LastSeen:HH:mm:ss}");
+
+    Console.WriteLine(
+        $"Oldest Activity    : " +
+        $"{trackedProcesses.Last().LastSeen:HH:mm:ss}");
+
+    Console.WriteLine(
+        "Displaying         : 10 most recently active processes");
+
+    Console.WriteLine();
+    Console.WriteLine(
+        "----------------------------------------------------");
+
+    foreach (var process in trackedProcesses.Take(10))
+    {
+        var displayName = Path.GetFileName(process.ProcessName);
+
+        Console.WriteLine(
+            string.IsNullOrWhiteSpace(displayName)
+                ? process.ProcessName
+                : displayName);
+
+        Console.WriteLine(
+            "-----------------------------------------");
+
+        Console.WriteLine(
+            $"Process GUID   : {process.ProcessGuid}");
+
+        Console.WriteLine(
+            $"Process ID     : {process.ProcessId}");
+
+        Console.WriteLine(
+            $"Network Events : {process.NetworkEventCount}");
+
+       Console.WriteLine(
+    $"Confidence     : {process.Confidence}");
+
+if (process.ConfidenceReasons.Count > 0)
+{
+    Console.WriteLine("Reasons");
+
+    foreach (var reason in process.ConfidenceReasons)
+    {
+        Console.WriteLine($"  • {reason}");
+    }
+}
+else
+{
+    Console.WriteLine("Reasons");
+    Console.WriteLine("  • None");
+}
+
+    Console.WriteLine();
+
+    Console.WriteLine(
+        $"Displayed At   : {displayedAt:HH:mm:ss}");
+
+        Console.WriteLine(
+            $"First Seen     : {process.StartTime:HH:mm:ss}");
+
+        Console.WriteLine(
+            $"Last Seen      : {process.LastSeen:HH:mm:ss}");
+
+        Console.WriteLine();
+    }
+}    private static void WriteValue(
     string label,
     string value,
     ConsoleColor valueColor)
