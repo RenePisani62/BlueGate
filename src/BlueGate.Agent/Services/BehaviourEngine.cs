@@ -1,3 +1,4 @@
+using BlueGate.Common.Models;
 using BlueGate.Agent.Models;
 
 namespace BlueGate.Agent.Services;

@@ -18,15 +18,19 @@ public HealthMonitor(
 }
     public HealthStatus GetStatus()
     {
-        return new HealthStatus
-        {
-            DatabaseConnected = _alertRepository.TestConnection(),
-            SysmonAvailable = _sysmonReader.IsAvailable(),
-            MonitoringActive = true,
-            LastSuccessfulPoll = DateTime.Now,
-            LastError = "None",
-            
-        };
+        var pollTime = DateTime.Now;
+       return new HealthStatus
+{
+    DatabaseConnected = _alertRepository.TestConnection(),
+    SysmonAvailable = _sysmonReader.IsAvailable(),
+    MonitoringActive = true,
+
+    LastSuccessfulPoll = pollTime,
+    LastProcessedEventTime = pollTime,
+    TelemetryLag = TimeSpan.Zero,
+
+    LastError = "None",
+};
     }
     
 }

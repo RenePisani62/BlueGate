@@ -9,6 +9,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddSingleton<IHealthStatusProvider, HealthStatusProvider>();
 builder.Services.AddSingleton<IAlertRepository, AlertRepository>();
 builder.Services.AddScoped<IAlertService, AlertService>();
+builder.Services.AddScoped<IBehaviourRepository, BehaviourRepository>();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

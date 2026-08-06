@@ -1,5 +1,6 @@
 using BlueGate.Agent.Models;
 namespace BlueGate.Agent.Presentation;
+using BlueGate.Common.Models;
 
 public class ConsoleDashboard
 {

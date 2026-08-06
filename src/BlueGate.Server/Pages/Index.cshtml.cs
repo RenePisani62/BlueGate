@@ -1,33 +1,38 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 using BlueGate.Common.Models;
+using BlueGate.Server.Services;
+using BlueGate.Server.Services.Interfaces;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace BlueGate.Server.Pages;
-using BlueGate.Server.Services;
-
-
 
 public class IndexModel : PageModel
 {
     private readonly ILogger<IndexModel> _logger;
     private readonly IHealthStatusProvider _healthStatusProvider;
+    private readonly IBehaviourRepository _behaviourRepository;
 
     public IndexModel(
         ILogger<IndexModel> logger,
-            IHealthStatusProvider healthStatusProvider)
-
-    
+        IHealthStatusProvider healthStatusProvider,
+        IBehaviourRepository behaviourRepository)
     {
         _logger = logger;
         _healthStatusProvider = healthStatusProvider;
-
+        _behaviourRepository = behaviourRepository;
     }
+
     public HealthStatus? Health { get; private set; }
+
+    public IReadOnlyList<ProcessContext> Processes
+    {
+        get;
+        private set;
+    } = Array.Empty<ProcessContext>();
+
     public void OnGet()
-{
-    Health = _healthStatusProvider.GetStatus();
-    
-}
-    
-    
+    {
+        Health = _healthStatusProvider.GetStatus();
+
+        Processes = _behaviourRepository.GetAll();
+    }
 }

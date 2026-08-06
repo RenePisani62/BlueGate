@@ -15,14 +15,14 @@ public class BlueGateAgent
     private readonly DetectionEngine _detectionEngine;
     private readonly BehaviourEngine _behaviourEngine;
     private readonly AlertRepository _alertRepository;
+    private readonly BehaviourRepository _behaviourRepository;
     private readonly ConsoleDashboard _dashboard;
     private readonly ConfigurationRepository _configurationRepository;
     private readonly string _databasePath;
     private readonly DateTime _startedAt = DateTime.Now;
     private readonly HealthMonitor _healthMonitor;
-    
-
     private long _lastProcessedEventRecordId;
+    private const int MaxEventsPerBatch = 100;
 
     
 
@@ -41,8 +41,11 @@ public class BlueGateAgent
         _alertRepository = new AlertRepository(_databasePath);
         _configurationRepository =
     new ConfigurationRepository(_databasePath);
-        _alertRepository.Initialise();
+        _behaviourRepository =
+    new BehaviourRepository(_databasePath);
+     _alertRepository.Initialise();
         _configurationRepository.Initialise();
+        _behaviourRepository.Initialise();
         
         _healthMonitor = new HealthMonitor(
             _alertRepository,
@@ -93,23 +96,24 @@ public class BlueGateAgent
     Console.WriteLine();
 
     while (true)
+{
+    var backlogLikelyRemaining = RunOnce();
+
+    if (!backlogLikelyRemaining)
     {
-        RunOnce();
-
-        // Console.WriteLine("Waiting 5 seconds...");
-        // Console.WriteLine();
-
         Thread.Sleep(5000);
     }
 }
-    public void RunOnce()
+}
+    public bool RunOnce()
     {
         var stopwatch = Stopwatch.StartNew();
         // Console.WriteLine("BlueGate Agent Starting...");
         // Console.WriteLine();
 
-        var events = _sysmonReader.GetNetworkEventsAfter(
-    _lastProcessedEventRecordId);
+       var events = _sysmonReader.GetNetworkEventsAfter(
+    _lastProcessedEventRecordId,
+    MaxEventsPerBatch);
    
     if (events.Count > 0)
 {
@@ -118,7 +122,13 @@ public class BlueGateAgent
 }
 foreach (var networkEvent in events)
 {
-    _behaviourEngine.GetOrCreate(networkEvent);
+    var processContext =
+        _behaviourEngine.GetOrCreate(networkEvent);
+
+    if (processContext is not null)
+    {
+        _behaviourRepository.Save(processContext);
+    }
 }
 
        //  Console.WriteLine(
@@ -179,6 +189,8 @@ _dashboard.DisplayCycle(cycleResult);
     // Console.WriteLine("BlueGate Agent Finished.");
 _dashboard.DisplayBehaviour(
     _behaviourEngine.GetTrackedProcesses());
+
+    return events.Count == MaxEventsPerBatch;
     
     }
 

@@ -12,4 +12,6 @@ public class HealthStatus
     public DateTime LastSuccessfulPoll { get; set; }
 
     public string LastError { get; set; } = "None";
+    public DateTime? LastProcessedEventTime { get; set; }
+    public TimeSpan? TelemetryLag { get; set; }
 }

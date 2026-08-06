@@ -1,5 +1,8 @@
-﻿@page
+﻿
+@page
 @model IndexModel
+
+<meta http-equiv="refresh" content="5" />
 
 @{
     ViewData["Title"] = "BlueGate Security Monitor";
@@ -7,73 +10,179 @@
 
 <h1>BlueGate Security Monitor</h1>
 
-<p>Monitoring Active: @Model.Health?.MonitoringActive</p>
+@{
+    var statusColour =
+        Model.Health?.MonitoringActive == true
+            ? "success"
+            : "danger";
 
-<p>Database Connected: @Model.Health?.DatabaseConnected</p>
-
-<p>Alert Count: @Model.Health?.AlertCount</p>
-
-@if (Model.Health?.LatestAlert is not null)
-{
-    <section>
-        <h2>Latest Alert</h2>
-
-        <p>
-            <strong>Rule:</strong>
-            @Model.Health.LatestAlert.RuleName
-        </p>
-
-        <p>
-            <strong>Severity:</strong>
-            @Model.Health.LatestAlert.Severity
-        </p>
-
-        <p>
-            <strong>Description:</strong>
-            @Model.Health.LatestAlert.Description
-        </p>
-
-        <p>
-            <strong>Process:</strong>
-            @Model.Health.LatestAlert.ProcessImage
-        </p>
-
-        <p>
-            <strong>User:</strong>
-            @Model.Health.LatestAlert.UserName
-        </p>
-
-        <p>
-            <strong>MITRE technique:</strong>
-            @Model.Health.LatestAlert.MitreTechniqueId
-            — @Model.Health.LatestAlert.MitreTechniqueName
-        </p>
-
-        <p>
-            <strong>Destination:</strong>
-            @Model.Health.LatestAlert.DestinationIp:@Model.Health.LatestAlert.DestinationPort
-        </p>
-
-        <p>
-            <strong>Time:</strong>
-            @Model.Health.LatestAlert.Timestamp
-        </p>
-
-        <a asp-page="/Alerts/Details"
-            asp-route-id="@Model.Health.LatestAlert.Id"
-            class="btn btn-primary">
-            View Details
-</a>
-    </section>
+    var statusText =
+        Model.Health?.MonitoringActive == true
+            ? "LIVE"
+            : "OFFLINE";
 }
-else
-{
-    <section>
-        <h2>Latest Alert</h2>
-        <p>No alerts are currently available.</p>
-    </section>
-}
+<div class="row mb-4">
 
-<p>Sysmon Available: @Model.Health?.SysmonAvailable</p>
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-title">
+                Processes
+            </div>
+
+            <div class="metric-value">
+                @Model.Processes.Count
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-title">
+                Alerts
+            </div>
+
+            <div class="metric-value">
+                @Model.Health?.AlertCount
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-title">
+                Database
+            </div>
+
+            <div class="metric-value">
+                @(Model.Health?.DatabaseConnected == true
+                    ? "🟢"
+                    : "🔴")
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="metric-card">
+            <div class="metric-title">
+                Sysmon
+            </div>
+
+            <div class="metric-value">
+                @(Model.Health?.SysmonAvailable == true
+                    ? "🟢"
+                    : "🔴")
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="status-card">
+
+    <div class="status-summary">
+
+        <div class="status-indicator"></div>
+
+        <div>
+            <div class="status-title">
+                BlueGate Agent
+            </div>
+
+            <div class="status-description">
+                Endpoint telemetry monitoring is active.
+            </div>
+        </div>
+
+    </div>
+
+    <div class="status-state">
+        @statusText
+    </div>
+
+</div>
+
+
+<section>
+    <h2>Observed Process Behaviour</h2>
+
+   
+
+           <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Process</th>
+                    <th>PID</th>
+                    <th>Network Events</th>
+                    <th>Confidence</th>
+                    <th>First Seen</th>
+                    <th>Last Seen</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var process in Model.Processes.Take(20))
+                {
+                    
+    var confidenceClass =
+        process.Confidence >= 40
+            ? "confidence-critical"
+            : process.Confidence >= 20
+                ? "confidence-high"
+                : process.Confidence >= 10
+                    ? "confidence-medium"
+                    : process.Confidence >= 5
+                        ? "confidence-low"
+                        : "confidence-normal";
+
+    var confidenceText =
+        process.Confidence >= 40
+            ? "Critical"
+            : process.Confidence >= 20
+                ? "High"
+                : process.Confidence >= 10
+                    ? "Medium"
+                    : process.Confidence >= 5
+                        ? "Low"
+                        : "Normal";
+
+    var rowClass =
+        process.Confidence >= 40
+            ? "behaviour-row-critical"
+            : process.Confidence >= 10
+                ? "behaviour-row-interesting"
+                : string.Empty;
+
+                    <tr class="@rowClass">
+                        <td>
+                            @System.IO.Path.GetFileName(process.ProcessName)
+                        </td>
+
+                        <td>
+                            @(process.ProcessId?.ToString() ?? "Unknown")
+                        </td>
+
+                        <td>
+                            @process.NetworkEventCount
+                        </td>
+
+                       <td>
+                            <span class="confidence-badge @confidenceClass">
+                             @confidenceText @process.Confidence
+                            </span>
+                        </td>
+
+                        <td>
+                            @process.StartTime.ToString("yyyy-MM-dd HH:mm:ss")
+                        </td>
+
+                        <td>
+                            @process.LastSeen.ToString("yyyy-MM-dd HH:mm:ss")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
 
 <p>Windows Endpoint Detection Platform</p>
