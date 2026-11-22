@@ -11,7 +11,7 @@ public class ProcessContext
     public DateTime LastSeen { get; set; }
     public List<string> Children { get; } = new();
     public int Confidence { get; set; }
-    public List<string> ConfidenceReasons { get; } = new();
+    public List<string> ConfidenceReasons { get; set; } = new();
     public int NetworkEventCount { get; set; }
     public List<string> MitreTechniques { get; } = new();
 }

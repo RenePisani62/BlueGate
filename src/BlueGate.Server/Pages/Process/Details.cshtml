@@ -1,0 +1,154 @@
+
+@page
+@model BlueGate.Server.Pages.Process.DetailsModel
+
+@{
+    ViewData["Title"] = "Process Investigation";
+}
+
+<h1>Process Investigation</h1>
+
+@if (Model.Process is not null)
+{
+    var process = Model.Process;
+
+    var confidenceClass =
+        process.Confidence >= 40
+            ? "confidence-critical"
+            : process.Confidence >= 20
+                ? "confidence-high"
+                : process.Confidence >= 10
+                    ? "confidence-medium"
+                    : process.Confidence >= 5
+                        ? "confidence-low"
+                        : "confidence-normal";
+
+    var confidenceText =
+        process.Confidence >= 40
+            ? "Critical"
+            : process.Confidence >= 20
+                ? "High"
+                : process.Confidence >= 10
+                    ? "Medium"
+                    : process.Confidence >= 5
+                        ? "Low"
+                        : "Normal";
+
+    <div class="table-container">
+
+        <h2>
+            @System.IO.Path.GetFileName(process.ProcessName)
+        </h2>
+
+        <p>
+            <strong>Confidence:</strong>
+            <span class="confidence-badge @confidenceClass">
+                @confidenceText @process.Confidence
+            </span>
+        </p>
+
+        @if (process.ConfidenceReasons.Any())
+        {
+            <hr />
+
+            <h3>Behaviour Evidence</h3>
+
+            <ul>
+                @foreach (var reason in process.ConfidenceReasons)
+                {
+                    <li>@reason</li>
+                }
+            </ul>
+        }
+
+        <p>
+            <strong>Process GUID:</strong>
+            @process.ProcessGuid
+        </p>
+
+        <p>
+            <strong>PID:</strong>
+            @process.ProcessId
+        </p>
+
+        <p>
+            <strong>Network Events:</strong>
+            @process.NetworkEventCount
+        </p>
+
+        <p>
+            <strong>First Seen:</strong>
+            @process.StartTime.ToString("yyyy-MM-dd HH:mm:ss")
+        </p>
+
+        <p>
+            <strong>Last Seen:</strong>
+            @process.LastSeen.ToString("yyyy-MM-dd HH:mm:ss")
+        </p>
+
+        <hr />
+
+        <h3>Network Event Timeline</h3>
+
+        <p>
+            Displaying the latest
+            @Model.NetworkEvents.Count
+            recorded network events
+            (maximum 100).
+        </p>
+
+        @if (Model.NetworkEvents.Any())
+        {
+            <div style="overflow-x: auto;">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Event Time</th>
+                            <th>Destination IP</th>
+                            <th>Port</th>
+                            <th>Protocol</th>
+                            <th>Event ID</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var networkEvent in Model.NetworkEvents)
+                        {
+                            <tr>
+                                <td>
+                                    @networkEvent.EventTime.ToString(
+                                        "yyyy-MM-dd HH:mm:ss")
+                                </td>
+
+                                <td>
+                                    @(networkEvent.DestinationIp ?? "Unknown")
+                                </td>
+
+                                <td>
+                                    @(networkEvent.DestinationPort?.ToString()
+                                        ?? "—")
+                                </td>
+
+                                <td>
+                                    @(networkEvent.Protocol ?? "Unknown")
+                                </td>
+
+                                <td>
+                                    @networkEvent.EventRecordId
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <p>
+                No individual network events have been
+                recorded for this process.
+            </p>
+        }
+
+    </div>
+}

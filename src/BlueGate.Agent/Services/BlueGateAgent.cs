@@ -5,6 +5,7 @@ using BlueGate.Agent.Models;
 using BlueGate.Agent.Presentation;
 using System.Diagnostics;
 using BlueGate.Agent.Health;
+using BlueGate.Common.Models;
 
 
 namespace BlueGate.Agent.Services;
@@ -127,6 +128,7 @@ foreach (var networkEvent in events)
 
     if (processContext is not null)
     {
+        _behaviourRepository.SaveEvent(networkEvent);
         _behaviourRepository.Save(processContext);
     }
 }

@@ -1,5 +1,8 @@
 using BlueGate.Common.Models;
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
+using BlueGate.Agent.Readers;
+using BlueGate.Agent.Models;
 
 namespace BlueGate.Agent.Data;
 
@@ -30,12 +33,79 @@ public class BehaviourRepository
             ProcessName TEXT,
             NetworkEventCount INTEGER,
             Confidence INTEGER,
+            ConfidenceReasons TEXT,
             FirstSeen TEXT,
             LastSeen TEXT
         );
         """;
 
+        using var eventCommand = connection.CreateCommand();
+
+eventCommand.CommandText =
+"""
+CREATE TABLE IF NOT EXISTS BehaviourEvents
+(
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+    EventRecordId INTEGER NOT NULL,
+
+    ProcessGuid TEXT NOT NULL,
+
+    ProcessId INTEGER,
+
+    ProcessName TEXT,
+
+    EventTime TEXT NOT NULL,
+
+    DestinationIp TEXT,
+
+    DestinationPort TEXT,
+
+    Protocol TEXT
+);
+""";
+
+eventCommand.ExecuteNonQuery();
+
         command.ExecuteNonQuery();
+        using var schemaCommand = connection.CreateCommand();
+
+schemaCommand.CommandText =
+"""
+PRAGMA table_info(Behaviour);
+""";
+
+using var reader = schemaCommand.ExecuteReader();
+
+var hasConfidenceReasons = false;
+
+while (reader.Read())
+{
+    var columnName = reader.GetString(1);
+
+    if (columnName.Equals(
+        "ConfidenceReasons",
+        StringComparison.OrdinalIgnoreCase))
+    {
+        hasConfidenceReasons = true;
+        break;
+    }
+}
+
+reader.Close();
+
+if (!hasConfidenceReasons)
+{
+    using var alterCommand = connection.CreateCommand();
+
+    alterCommand.CommandText =
+    """
+    ALTER TABLE Behaviour
+    ADD COLUMN ConfidenceReasons TEXT;
+    """;
+
+            alterCommand.ExecuteNonQuery();
+        }
     }
 
     public bool Save(ProcessContext context)
@@ -60,6 +130,7 @@ public class BehaviourRepository
                 ProcessName,
                 NetworkEventCount,
                 Confidence,
+                ConfidenceReasons,
                 FirstSeen,
                 LastSeen
             )
@@ -70,6 +141,7 @@ public class BehaviourRepository
                 $processName,
                 $networkEventCount,
                 $confidence,
+                $confidenceReasons,
                 $firstSeen,
                 $lastSeen
             )
@@ -79,6 +151,7 @@ public class BehaviourRepository
                 ProcessName = excluded.ProcessName,
                 NetworkEventCount = excluded.NetworkEventCount,
                 Confidence = excluded.Confidence,
+                ConfidenceReasons = excluded.ConfidenceReasons,
                 FirstSeen = excluded.FirstSeen,
                 LastSeen = excluded.LastSeen;
             """;
@@ -106,6 +179,11 @@ public class BehaviourRepository
                 context.Confidence);
 
             command.Parameters.AddWithValue(
+                "$confidenceReasons",
+                JsonSerializer.Serialize(
+                context.ConfidenceReasons));
+
+            command.Parameters.AddWithValue(
                 "$firstSeen",
                 context.StartTime.ToString("O"));
 
@@ -124,6 +202,82 @@ public class BehaviourRepository
             return false;
         }
     }
+
+    public void SaveEvent(SysmonNetworkEvent networkEvent)
+{
+    using var connection =
+    new SqliteConnection($"Data Source={_databasePath}");
+
+connection.Open();
+
+    using var command =
+        connection.CreateCommand();
+
+    command.CommandText =
+    """
+    INSERT INTO BehaviourEvents
+    (
+        EventRecordId,
+        ProcessGuid,
+        ProcessId,
+        ProcessName,
+        EventTime,
+        DestinationIp,
+        DestinationPort,
+        Protocol
+    )
+    VALUES
+    (
+        $eventRecordId,
+        $processGuid,
+        $processId,
+        $processName,
+        $eventTime,
+        $destinationIp,
+        $destinationPort,
+        $protocol
+    );
+    """;
+
+    command.Parameters.AddWithValue(
+        "$eventRecordId",
+        networkEvent.EventRecordId);
+
+    command.Parameters.AddWithValue(
+        "$processGuid",
+        networkEvent.ProcessGuid);
+
+    command.Parameters.AddWithValue(
+    "$processId",
+    (object?)networkEvent.ProcessId
+        ?? DBNull.Value);
+
+    command.Parameters.AddWithValue(
+    "$processName",
+    (object?)networkEvent.ProcessName
+        ?? DBNull.Value);
+
+    command.Parameters.AddWithValue(
+        "$eventTime",
+        networkEvent.TimeCreated.ToString("O"));
+
+   command.Parameters.AddWithValue(
+    "$destinationIp",
+    (object?)networkEvent.DestinationIp
+        ?? DBNull.Value);
+
+    command.Parameters.AddWithValue(
+    "$destinationPort",
+    (object?)networkEvent.DestinationPort
+        ?? DBNull.Value);
+
+   command.Parameters.AddWithValue(
+    "$protocol",
+    (object?)networkEvent.Protocol
+        ?? DBNull.Value);
+
+    command.ExecuteNonQuery();
+}
     public List<ProcessContext> GetAll()
 {
     var processes = new List<ProcessContext>();

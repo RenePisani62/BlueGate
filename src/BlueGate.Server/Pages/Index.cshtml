@@ -154,7 +154,14 @@
 
                     <tr class="@rowClass">
                         <td>
-                            @System.IO.Path.GetFileName(process.ProcessName)
+                            <a asp-page="/Process/Details"
+                            asp-route-processGuid="@process.ProcessGuid">
+
+                             @System.IO.Path.GetFileName(
+                            process.ProcessName)
+
+                            </a>
+
                         </td>
 
                         <td>
@@ -182,7 +189,7 @@
                 }
             </tbody>
         </table>
-    }
+    
 </section>
 
 <p>Windows Endpoint Detection Platform</p>
