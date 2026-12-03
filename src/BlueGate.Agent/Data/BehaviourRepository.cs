@@ -278,6 +278,86 @@ connection.Open();
 
     command.ExecuteNonQuery();
 }
+public ProcessContext? GetByProcessGuid(string processGuid)
+{
+    ArgumentException.ThrowIfNullOrWhiteSpace(processGuid);
+
+    using var connection =
+        new SqliteConnection($"Data Source={_databasePath}");
+
+    connection.Open();
+
+    using var command = connection.CreateCommand();
+
+    command.CommandText =
+    """
+    SELECT
+        ProcessGuid,
+        ProcessId,
+        ProcessName,
+        NetworkEventCount,
+        Confidence,
+        ConfidenceReasons,
+        FirstSeen,
+        LastSeen
+    FROM Behaviour
+    WHERE ProcessGuid = $processGuid;
+    """;
+
+    command.Parameters.AddWithValue(
+        "$processGuid",
+        processGuid);
+
+    using var reader = command.ExecuteReader();
+
+    if (!reader.Read())
+    {
+        return null;
+    }
+
+    var context = new ProcessContext
+    {
+        ProcessGuid = reader.GetString(0),
+
+        ProcessId = reader.IsDBNull(1)
+            ? null
+            : reader.GetInt32(1),
+
+        ProcessName = reader.IsDBNull(2)
+            ? string.Empty
+            : reader.GetString(2),
+
+        NetworkEventCount = reader.GetInt32(3),
+
+        Confidence = reader.GetInt32(4),
+
+        StartTime = DateTime.Parse(
+            reader.GetString(6),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind),
+
+        LastSeen = DateTime.Parse(
+            reader.GetString(7),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind)
+    };
+
+    if (!reader.IsDBNull(5))
+    {
+        var reasons = JsonSerializer.Deserialize<List<string>>(
+            reader.GetString(5));
+
+        if (reasons is not null)
+        {
+            foreach (var reason in reasons)
+            {
+                context.ConfidenceReasons.Add(reason);
+            }
+        }
+    }
+
+    return context;
+}
     public List<ProcessContext> GetAll()
 {
     var processes = new List<ProcessContext>();

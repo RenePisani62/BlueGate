@@ -28,32 +28,37 @@ public class BlueGateAgent
     
 
     public BlueGateAgent()
-    {
-        _sysmonReader = new SysmonReader();
-        _detectionEngine = new DetectionEngine();
-        _behaviourEngine = new BehaviourEngine();
+{
+    _sysmonReader = new SysmonReader();
+    _detectionEngine = new DetectionEngine();
 
-        
-        _databasePath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Data",
-            "bluegate.db");
+    _databasePath = Path.Combine(
+        AppContext.BaseDirectory,
+        "Data",
+        "bluegate.db");
 
-        _alertRepository = new AlertRepository(_databasePath);
-        _configurationRepository =
-    new ConfigurationRepository(_databasePath);
-        _behaviourRepository =
-    new BehaviourRepository(_databasePath);
-     _alertRepository.Initialise();
-        _configurationRepository.Initialise();
-        _behaviourRepository.Initialise();
-        
-        _healthMonitor = new HealthMonitor(
-            _alertRepository,
-         _sysmonReader);
+    _alertRepository =
+        new AlertRepository(_databasePath);
 
-        _dashboard = new ConsoleDashboard();
-    }
+    _configurationRepository =
+        new ConfigurationRepository(_databasePath);
+
+    _behaviourRepository =
+        new BehaviourRepository(_databasePath);
+
+    _alertRepository.Initialise();
+    _configurationRepository.Initialise();
+    _behaviourRepository.Initialise();
+
+    _behaviourEngine =
+        new BehaviourEngine(_behaviourRepository);
+
+    _healthMonitor = new HealthMonitor(
+        _alertRepository,
+        _sysmonReader);
+
+    _dashboard = new ConsoleDashboard();
+}
   public void Run()
 {
     var checkpoint =
@@ -116,9 +121,11 @@ public class BlueGateAgent
     _lastProcessedEventRecordId,
     MaxEventsPerBatch);
    
-    if (events.Count > 0)
+   var candidateCheckpoint = _lastProcessedEventRecordId;
+
+if (events.Count > 0)
 {
-    _lastProcessedEventRecordId =
+    candidateCheckpoint =
         events.Max(networkEvent => networkEvent.EventRecordId);
 }
 foreach (var networkEvent in events)
@@ -127,10 +134,16 @@ foreach (var networkEvent in events)
         _behaviourEngine.GetOrCreate(networkEvent);
 
     if (processContext is not null)
+{
+    _behaviourRepository.SaveEvent(networkEvent);
+
+    if (!_behaviourRepository.Save(processContext))
     {
-        _behaviourRepository.SaveEvent(networkEvent);
-        _behaviourRepository.Save(processContext);
+        throw new InvalidOperationException(
+            $"Failed to persist behavioural state for " +
+            $"{processContext.ProcessGuid}.");
     }
+}
 }
 
        //  Console.WriteLine(
@@ -149,11 +162,13 @@ foreach (var networkEvent in events)
 
             DisplayAlert(alert);
         }
-        if (events.Count > 0)
+       if (events.Count > 0)
 {
     _configurationRepository.SetValue(
         "LastProcessedEventRecordId",
-        _lastProcessedEventRecordId.ToString());
+        candidateCheckpoint.ToString());
+
+    _lastProcessedEventRecordId = candidateCheckpoint;
 
     Console.WriteLine(
         $"Checkpoint updated to EventRecordId " +

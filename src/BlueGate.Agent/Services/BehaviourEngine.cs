@@ -1,21 +1,34 @@
 using BlueGate.Common.Models;
 using BlueGate.Agent.Models;
+using BlueGate.Agent.Data;
 
 namespace BlueGate.Agent.Services;
 
 public class BehaviourEngine
 {
+    private readonly BehaviourRepository _behaviourRepository;
+
     private readonly Dictionary<string, ProcessContext> _processes =
         new(StringComparer.OrdinalIgnoreCase);
-        public IReadOnlyCollection<ProcessContext> Processes
-{
-    get
-    {
-        return _processes.Values;
-    }
-}
 
-    public ProcessContext? GetOrCreate(SysmonNetworkEvent networkEvent)
+    public BehaviourEngine(
+        BehaviourRepository behaviourRepository)
+    {
+        _behaviourRepository = behaviourRepository
+            ?? throw new ArgumentNullException(
+                nameof(behaviourRepository));
+    }
+
+    public IReadOnlyCollection<ProcessContext> Processes
+    {
+        get
+        {
+            return _processes.Values;
+        }
+    }
+
+    public ProcessContext? GetOrCreate(
+        SysmonNetworkEvent networkEvent)
     {
         ArgumentNullException.ThrowIfNull(networkEvent);
 
@@ -24,96 +37,110 @@ public class BehaviourEngine
             return null;
         }
 
-       if (_processes.TryGetValue(
-        networkEvent.ProcessGuid,
-        out var existing))
-{
-    existing.NetworkEventCount++;
-    existing.LastSeen = networkEvent.TimeCreated;
-
-    UpdateConfidence(existing);
-
-if (existing.ProcessName.EndsWith(
-        "powershell.exe",
-        StringComparison.OrdinalIgnoreCase)
-    || existing.ProcessName.EndsWith(
-        "pwsh.exe",
-        StringComparison.OrdinalIgnoreCase))
-{
-    Console.WriteLine(
-        $"[Behaviour] {existing.ProcessName} " +
-        $"({existing.ProcessGuid}) " +
-        $"Network Events: {existing.NetworkEventCount}");
-}
-
-return existing;
-}
-    
-        var context = new ProcessContext
+        // Check the in-memory cache first.
+        if (!_processes.TryGetValue(
+            networkEvent.ProcessGuid,
+            out var context))
         {
-            
-            ProcessGuid = networkEvent.ProcessGuid,
-            ProcessId = networkEvent.ProcessId,
-            ProcessName =
-                networkEvent.ProcessName
-                ?? networkEvent.Image
-                ?? string.Empty,
-            StartTime = networkEvent.TimeCreated,
-            LastSeen = networkEvent.TimeCreated,
-            NetworkEventCount = 1
-        };
-    UpdateConfidence(context);
-       _processes[networkEvent.ProcessGuid] = context;
+            // Restore persistent state from SQLite.
+            context = _behaviourRepository.GetByProcessGuid(
+                networkEvent.ProcessGuid);
 
-if (context.ProcessName.EndsWith(
-        "powershell.exe",
-        StringComparison.OrdinalIgnoreCase)
-    || context.ProcessName.EndsWith(
-        "pwsh.exe",
-        StringComparison.OrdinalIgnoreCase))
-{
-    Console.WriteLine(
-        $"[Behaviour] New Process " +
-        $"{context.ProcessName} " +
-        $"({context.ProcessGuid})");
-}
-return context;
+            if (context is not null)
+            {
+                Console.WriteLine(
+                    $"[Behaviour] Restored {context.ProcessName} " +
+                    $"({context.ProcessGuid}) " +
+                    $"Network Events: {context.NetworkEventCount}");
+            }
+            else
+            {
+                // No historical record exists.
+                context = new ProcessContext
+                {
+                    ProcessGuid = networkEvent.ProcessGuid,
+                    ProcessId = networkEvent.ProcessId,
+                    ProcessName =
+                        networkEvent.ProcessName
+                        ?? networkEvent.Image
+                        ?? string.Empty,
+                    StartTime = networkEvent.TimeCreated,
+                    LastSeen = networkEvent.TimeCreated,
+                    NetworkEventCount = 0
+                };
+
+                if (IsPowerShell(context.ProcessName))
+                {
+                    Console.WriteLine(
+                        $"[Behaviour] New Process " +
+                        $"{context.ProcessName} " +
+                        $"({context.ProcessGuid})");
+                }
+            }
+
+            // Cache the restored or newly created context.
+            _processes[networkEvent.ProcessGuid] = context;
+        }
+
+        // Process the current network event.
+        context.NetworkEventCount++;
+
+        if (networkEvent.TimeCreated > context.LastSeen)
+        {
+            context.LastSeen = networkEvent.TimeCreated;
+        }
+
+        UpdateConfidence(context);
+
+        if (IsPowerShell(context.ProcessName))
+        {
+            Console.WriteLine(
+                $"[Behaviour] {context.ProcessName} " +
+                $"({context.ProcessGuid}) " +
+                $"Network Events: {context.NetworkEventCount}");
+        }
+
+        return context;
     }
+
     private static bool IsPowerShell(string processName)
-{
-    return processName.EndsWith(
-               "powershell.exe",
-               StringComparison.OrdinalIgnoreCase)
-           || processName.EndsWith(
-               "pwsh.exe",
-               StringComparison.OrdinalIgnoreCase);
-}
-private static void UpdateConfidence(ProcessContext context)
-{
-    context.Confidence = 0;
-    context.ConfidenceReasons.Clear();
+    {
+        return processName.EndsWith(
+                   "powershell.exe",
+                   StringComparison.OrdinalIgnoreCase)
+               || processName.EndsWith(
+                   "pwsh.exe",
+                   StringComparison.OrdinalIgnoreCase);
+    }
 
-    var processName = Path.GetFileName(context.ProcessName);
+    private static void UpdateConfidence(ProcessContext context)
+    {
+        context.Confidence = 0;
+        context.ConfidenceReasons.Clear();
 
-   if (processName.Equals(
-    "powershell.exe",
-    StringComparison.OrdinalIgnoreCase))
-{
-    context.Confidence += 10;
+        var processName = Path.GetFileName(context.ProcessName);
 
-    context.ConfidenceReasons.Add(
-        "PowerShell detected (+10)");
-}
-if (context.NetworkEventCount >= 25)
-{
-    context.Confidence += 5;
+        if (processName.Equals(
+            "powershell.exe",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            context.Confidence += 10;
 
-    context.ConfidenceReasons.Add(
-        "High network activity (+5)");
-}
-}
-public IReadOnlyCollection<ProcessContext> GetTrackedProcesses()
-{
-    return _processes.Values.ToList();
-}
+            context.ConfidenceReasons.Add(
+                "PowerShell detected (+10)");
+        }
+
+        if (context.NetworkEventCount >= 25)
+        {
+            context.Confidence += 5;
+
+            context.ConfidenceReasons.Add(
+                "High network activity (+5)");
+        }
+    }
+
+    public IReadOnlyCollection<ProcessContext> GetTrackedProcesses()
+    {
+        return _processes.Values.ToList();
+    }
 }
