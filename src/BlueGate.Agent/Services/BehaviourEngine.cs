@@ -1,6 +1,7 @@
 using BlueGate.Common.Models;
 using BlueGate.Agent.Models;
 using BlueGate.Agent.Data;
+using Microsoft.Data.Sqlite;
 
 namespace BlueGate.Agent.Services;
 
@@ -28,7 +29,9 @@ public class BehaviourEngine
     }
 
     public ProcessContext? GetOrCreate(
-        SysmonNetworkEvent networkEvent)
+    SysmonNetworkEvent networkEvent,
+    SqliteConnection? connection = null,
+    SqliteTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(networkEvent);
 
@@ -43,8 +46,13 @@ public class BehaviourEngine
             out var context))
         {
             // Restore persistent state from SQLite.
-            context = _behaviourRepository.GetByProcessGuid(
-                networkEvent.ProcessGuid);
+context = connection is not null
+    ? _behaviourRepository.GetByProcessGuid(
+        networkEvent.ProcessGuid,
+        connection,
+        transaction)
+    : _behaviourRepository.GetByProcessGuid(
+        networkEvent.ProcessGuid);
 
             if (context is not null)
             {

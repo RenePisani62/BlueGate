@@ -60,7 +60,18 @@ command.ExecuteNonQuery();
 
     connection.Open();
 
+    SetValue(key, value, connection, null);
+}
+
+public void SetValue(
+    string key,
+    string value,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
     using var command = connection.CreateCommand();
+
+    command.Transaction = transaction;
 
     command.CommandText =
     """

@@ -63,18 +63,33 @@ CREATE TABLE IF NOT EXISTS Alerts
     }
 
     public bool Save(Alert alert)
-    {
-        ArgumentNullException.ThrowIfNull(alert);
-        ArgumentNullException.ThrowIfNull(alert.Event);
+{
+    ArgumentNullException.ThrowIfNull(alert);
+    ArgumentNullException.ThrowIfNull(alert.Event);
 
-        using var connection = new SqliteConnection(_connectionString);
-        connection.Open();
+    using var connection =
+        new SqliteConnection(_connectionString);
 
-        using var command = connection.CreateCommand();
+    connection.Open();
+
+    return Save(alert, connection, null);
+}
+
+public bool Save(
+    Alert alert,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
+    ArgumentNullException.ThrowIfNull(alert);
+    ArgumentNullException.ThrowIfNull(alert.Event);
+
+    using var command = connection.CreateCommand();
+
+    command.Transaction = transaction;
 
         command.CommandText =
         """
-        INSERT OR IGNORE INTO Alerts
+        INSERT INTO Alerts
         (
             Id,
             EventRecordId,
@@ -116,9 +131,10 @@ CREATE TABLE IF NOT EXISTS Alerts
             $sourceIp,
             $sourcePort,
             $destinationIp,
-            $destinationPort
-        );
-        """;
+               $destinationPort
+)
+ON CONFLICT(EventRecordId, RuleName) DO NOTHING;
+""";
 
         command.Parameters.AddWithValue("$id", alert.Id.ToString());
         command.Parameters.AddWithValue("$timestamp", alert.Timestamp.ToString("O"));

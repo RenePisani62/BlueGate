@@ -67,7 +67,18 @@ CREATE TABLE IF NOT EXISTS BehaviourEvents
 
 eventCommand.ExecuteNonQuery();
 
-        command.ExecuteNonQuery();
+command.ExecuteNonQuery();
+
+using var indexCommand = connection.CreateCommand();
+
+indexCommand.CommandText =
+"""
+CREATE UNIQUE INDEX IF NOT EXISTS
+    UX_BehaviourEvents_EventRecordId
+ON BehaviourEvents (EventRecordId);
+""";
+
+indexCommand.ExecuteNonQuery();
         using var schemaCommand = connection.CreateCommand();
 
 schemaCommand.CommandText =
@@ -108,18 +119,30 @@ if (!hasConfidenceReasons)
         }
     }
 
-    public bool Save(ProcessContext context)
+   public bool Save(ProcessContext context)
+{
+    ArgumentNullException.ThrowIfNull(context);
+
+    using var connection =
+        new SqliteConnection($"Data Source={_databasePath}");
+
+    connection.Open();
+
+    return Save(context, connection, null);
+}
+
+public bool Save(
+    ProcessContext context,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
+    ArgumentNullException.ThrowIfNull(context);
+
+    try
     {
-        ArgumentNullException.ThrowIfNull(context);
+        using var command = connection.CreateCommand();
 
-        try
-        {
-            using var connection =
-                new SqliteConnection($"Data Source={_databasePath}");
-
-            connection.Open();
-
-            using var command = connection.CreateCommand();
+        command.Transaction = transaction;
 
             command.CommandText =
             """
@@ -203,15 +226,24 @@ if (!hasConfidenceReasons)
         }
     }
 
-    public void SaveEvent(SysmonNetworkEvent networkEvent)
+   public void SaveEvent(SysmonNetworkEvent networkEvent)
 {
     using var connection =
-    new SqliteConnection($"Data Source={_databasePath}");
+        new SqliteConnection($"Data Source={_databasePath}");
 
-connection.Open();
+    connection.Open();
 
-    using var command =
-        connection.CreateCommand();
+    SaveEvent(networkEvent, connection, null);
+}
+
+public bool SaveEvent(
+    SysmonNetworkEvent networkEvent,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
+    using var command = connection.CreateCommand();
+
+    command.Transaction = transaction;
 
     command.CommandText =
     """
@@ -235,9 +267,10 @@ connection.Open();
         $eventTime,
         $destinationIp,
         $destinationPort,
-        $protocol
-    );
-    """;
+           $protocol
+)
+ON CONFLICT(EventRecordId) DO NOTHING;
+""";
 
     command.Parameters.AddWithValue(
         "$eventRecordId",
@@ -276,7 +309,7 @@ connection.Open();
     (object?)networkEvent.Protocol
         ?? DBNull.Value);
 
-    command.ExecuteNonQuery();
+    return command.ExecuteNonQuery() > 0;
 }
 public ProcessContext? GetByProcessGuid(string processGuid)
 {
@@ -287,8 +320,19 @@ public ProcessContext? GetByProcessGuid(string processGuid)
 
     connection.Open();
 
+    return GetByProcessGuid(processGuid, connection, null);
+}
+
+public ProcessContext? GetByProcessGuid(
+    string processGuid,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
+    ArgumentException.ThrowIfNullOrWhiteSpace(processGuid);
+
     using var command = connection.CreateCommand();
 
+    command.Transaction = transaction;
     command.CommandText =
     """
     SELECT

@@ -6,6 +6,7 @@ using BlueGate.Agent.Presentation;
 using System.Diagnostics;
 using BlueGate.Agent.Health;
 using BlueGate.Common.Models;
+using Microsoft.Data.Sqlite;
 
 
 namespace BlueGate.Agent.Services;
@@ -112,104 +113,169 @@ public class BlueGateAgent
 }
 }
     public bool RunOnce()
+{
+    var stopwatch = Stopwatch.StartNew();
+
+    var events = _sysmonReader.GetNetworkEventsAfter(
+        _lastProcessedEventRecordId,
+        MaxEventsPerBatch);
+
+    var candidateCheckpoint = _lastProcessedEventRecordId;
+
+    var newEvents = new List<SysmonNetworkEvent>();
+    var alerts = new List<Models.Alert>();
+
+    var savedAlertCount = 0;
+    var duplicateEventCount = 0;
+
+    if (events.Count > 0)
     {
-        var stopwatch = Stopwatch.StartNew();
-        // Console.WriteLine("BlueGate Agent Starting...");
-        // Console.WriteLine();
+        candidateCheckpoint = events.Max(
+            networkEvent => networkEvent.EventRecordId);
 
-       var events = _sysmonReader.GetNetworkEventsAfter(
-    _lastProcessedEventRecordId,
-    MaxEventsPerBatch);
-   
-   var candidateCheckpoint = _lastProcessedEventRecordId;
+        using var connection =
+            new SqliteConnection(
+                $"Data Source={_databasePath}");
 
-if (events.Count > 0)
-{
-    candidateCheckpoint =
-        events.Max(networkEvent => networkEvent.EventRecordId);
-}
-foreach (var networkEvent in events)
-{
-    var processContext =
-        _behaviourEngine.GetOrCreate(networkEvent);
+        connection.Open();
 
-    if (processContext is not null)
-{
-    _behaviourRepository.SaveEvent(networkEvent);
+        using var transaction =
+            connection.BeginTransaction();
 
-    if (!_behaviourRepository.Save(processContext))
-    {
-        throw new InvalidOperationException(
-            $"Failed to persist behavioural state for " +
-            $"{processContext.ProcessGuid}.");
-    }
-}
-}
-
-       //  Console.WriteLine(
-    // $"Found {events.Count} new Sysmon network event(s).");
-        // Console.WriteLine();
-
-        var alerts = _detectionEngine.Analyse(events);
-        var savedAlertCount = 0;
-
-        foreach (var alert in alerts)
+        try
         {
-            if (_alertRepository.Save(alert))
+            foreach (var networkEvent in events)
             {
-                savedAlertCount++;
+                var inserted =
+                    _behaviourRepository.SaveEvent(
+                        networkEvent,
+                        connection,
+                        transaction);
+
+                if (!inserted)
+                {
+                    duplicateEventCount++;
+                    continue;
+                }
+
+                var processContext =
+                    _behaviourEngine.GetOrCreate(
+                        networkEvent,
+                        connection,
+                        transaction);
+
+                if (processContext is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Unable to establish process context " +
+                        $"for EventRecordId " +
+                        $"{networkEvent.EventRecordId}.");
+                }
+
+                if (!_behaviourRepository.Save(
+                    processContext,
+                    connection,
+                    transaction))
+                {
+                    throw new InvalidOperationException(
+                        $"Failed to persist behavioural state " +
+                        $"for {processContext.ProcessGuid}.");
+                }
+
+                newEvents.Add(networkEvent);
             }
 
-            DisplayAlert(alert);
-        }
-       if (events.Count > 0)
-{
-    _configurationRepository.SetValue(
-        "LastProcessedEventRecordId",
-        candidateCheckpoint.ToString());
+            alerts.AddRange(
+                _detectionEngine.Analyse(newEvents));
 
-    _lastProcessedEventRecordId = candidateCheckpoint;
+            foreach (var alert in alerts)
+            {
+                if (_alertRepository.Save(
+                    alert,
+                    connection,
+                    transaction))
+                {
+                    savedAlertCount++;
+                }
+            }
+
+            _configurationRepository.SetValue(
+                "LastProcessedEventRecordId",
+                candidateCheckpoint.ToString(),
+                connection,
+                transaction);
+
+            transaction.Commit();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                $"[Database] Batch transaction failed: " +
+                $"{ex.Message}");
+
+            Console.WriteLine(
+                "[Database] Agent terminating to protect " +
+                "behavioural state integrity.");
+
+            throw;
+        }
+
+        _lastProcessedEventRecordId =
+            candidateCheckpoint;
+
+        Console.WriteLine(
+            $"Checkpoint updated to EventRecordId " +
+            $"{_lastProcessedEventRecordId}");
+    }
+
+    foreach (var alert in alerts)
+    {
+        DisplayAlert(alert);
+    }
 
     Console.WriteLine(
-        $"Checkpoint updated to EventRecordId " +
-        $"{_lastProcessedEventRecordId}");
-}
+        $"New events committed: {newEvents.Count}");
 
-        Console.WriteLine(
-            $"Generated {alerts.Count} alert(s) this run.");
+    Console.WriteLine(
+        $"Duplicate events skipped: {duplicateEventCount}");
 
-        Console.WriteLine(
-            $"Saved {savedAlertCount} new alert(s) to:");
+    Console.WriteLine(
+        $"Generated {alerts.Count} alert(s) this run.");
 
-        Console.WriteLine(_databasePath);
-        Console.WriteLine();
+    Console.WriteLine(
+        $"Saved {savedAlertCount} new alert(s) to:");
 
-        DisplayStoredAlerts();
-        
-        stopwatch.Stop();
-var healthStatus = _healthMonitor.GetStatus();
-var cycleResult = new AgentCycleResult
-{
-    Checkpoint = _lastProcessedEventRecordId,
-    EventsRead = events.Count,
-    AlertsGenerated = alerts.Count,
-    AlertsSaved = savedAlertCount,
-    Duration = stopwatch.Elapsed,
-    DatabaseAvailable = healthStatus.DatabaseConnected,
-    CompletedAt = DateTime.Now,
-    Uptime = DateTime.Now - _startedAt,
-    Health = healthStatus,
-    LastSuccessfulPoll = DateTime.Now
-};
-    
-_dashboard.DisplayCycle(cycleResult);
-    // Console.WriteLine("BlueGate Agent Finished.");
-_dashboard.DisplayBehaviour(
-    _behaviourEngine.GetTrackedProcesses());
+    Console.WriteLine(_databasePath);
+    Console.WriteLine();
+
+    DisplayStoredAlerts();
+
+    stopwatch.Stop();
+
+    var healthStatus = _healthMonitor.GetStatus();
+
+    var cycleResult = new AgentCycleResult
+    {
+        Checkpoint = _lastProcessedEventRecordId,
+        EventsRead = events.Count,
+        AlertsGenerated = alerts.Count,
+        AlertsSaved = savedAlertCount,
+        Duration = stopwatch.Elapsed,
+        DatabaseAvailable = healthStatus.DatabaseConnected,
+        CompletedAt = DateTime.Now,
+        Uptime = DateTime.Now - _startedAt,
+        Health = healthStatus,
+        LastSuccessfulPoll = DateTime.Now
+    };
+
+    _dashboard.DisplayCycle(cycleResult);
+
+    _dashboard.DisplayBehaviour(
+        _behaviourEngine.GetTrackedProcesses());
 
     return events.Count == MaxEventsPerBatch;
-    
-    }
+}
+  
 
     private void DisplayAlert(Models.Alert alert)
     {
