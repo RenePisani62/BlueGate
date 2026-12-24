@@ -95,6 +95,149 @@ public List<SysmonNetworkEvent> GetNetworkEventsAfter(
 
     return results;
 }
+
+public long GetOldestProcessCreationEventRecordId()
+{
+    const string query = "*[System/EventID=1]";
+
+    var eventQuery = new EventLogQuery(
+        SysmonLogName,
+        PathType.LogName,
+        query)
+    {
+        ReverseDirection = false
+    };
+
+    using var reader = new EventLogReader(eventQuery);
+    using var record = reader.ReadEvent();
+
+    return record?.RecordId ?? 0;
+}
+
+public long GetLatestProcessCreationEventRecordId()
+{
+    const string query = "*[System/EventID=1]";
+
+    var eventQuery = new EventLogQuery(
+        SysmonLogName,
+        PathType.LogName,
+        query)
+    {
+        ReverseDirection = true
+    };
+
+    using var reader = new EventLogReader(eventQuery);
+    using var record = reader.ReadEvent();
+
+    return record?.RecordId ?? 0;
+}
+
+// Read EVENT ID 1 data
+public List<SysmonProcessCreationEvent> GetProcessCreationEventsAfter(
+    long lastProcessedEventRecordId,
+    int maxEvents = 100)
+{
+    var results = new List<SysmonProcessCreationEvent>();
+
+    var query = $"*[System[(EventID=1) and " +
+                $"(EventRecordID > {lastProcessedEventRecordId})]]";
+
+    var eventQuery = new EventLogQuery(
+        SysmonLogName,
+        PathType.LogName,
+        query)
+    {
+        ReverseDirection = false
+    };
+
+    using var reader = new EventLogReader(eventQuery);
+
+    for (var i = 0; i < maxEvents; i++)
+    {
+        using var record = reader.ReadEvent();
+
+        if (record is null)
+        {
+            break;
+        }
+
+        var xml = XElement.Parse(record.ToXml());
+
+        var data = xml.Descendants()
+            .Where(element => element.Name.LocalName == "Data")
+            .ToDictionary(
+                element => element.Attribute("Name")?.Value ?? string.Empty,
+                element => element.Value);
+
+        string? Get(string key)
+        {
+            return data.TryGetValue(key, out var value)
+                ? value
+                : null;
+        }
+
+        var image = Get("Image");
+        var processGuid = Get("ProcessGuid");
+
+        if (record.RecordId is null ||
+            record.TimeCreated is null ||
+            string.IsNullOrWhiteSpace(processGuid))
+        {
+            throw new InvalidDataException(
+                "Process creation event is missing required identity or timestamp data.");
+        }
+
+        results.Add(new SysmonProcessCreationEvent
+        {
+            EventRecordId = record.RecordId.Value,
+            TimeCreated = record.TimeCreated.Value.ToUniversalTime(),
+
+            ProcessGuid = processGuid,
+
+            ProcessId = int.TryParse(Get("ProcessId"), out var processId)
+                ? processId
+                : null,
+
+            ProcessName = Path.GetFileName(image) ?? string.Empty,
+            Image = image,
+
+            FileVersion = Get("FileVersion"),
+            Description = Get("Description"),
+            Product = Get("Product"),
+            Company = Get("Company"),
+            OriginalFileName = Get("OriginalFileName"),
+
+            CommandLine = Get("CommandLine"),
+            CurrentDirectory = Get("CurrentDirectory"),
+            User = Get("User"),
+
+            LogonGuid = Get("LogonGuid"),
+            LogonId = Get("LogonId"),
+
+            TerminalSessionId = int.TryParse(
+                Get("TerminalSessionId"), out var sessionId)
+                ? sessionId
+                : null,
+
+            IntegrityLevel = Get("IntegrityLevel"),
+            Hashes = Get("Hashes"),
+
+            ParentProcessGuid = Get("ParentProcessGuid"),
+
+            ParentProcessId = int.TryParse(
+                Get("ParentProcessId"), out var parentProcessId)
+                ? parentProcessId
+                : null,
+
+            ParentImage = Get("ParentImage"),
+            ParentCommandLine = Get("ParentCommandLine"),
+            ParentUser = Get("ParentUser")
+        });
+    }
+
+    return results;
+}
+// End Read EVENT ID 1 data
     private const string SysmonLogName = "Microsoft-Windows-Sysmon/Operational";
    public bool IsAvailable()
 {
