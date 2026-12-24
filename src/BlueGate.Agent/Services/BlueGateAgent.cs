@@ -18,6 +18,7 @@ public class BlueGateAgent
     private readonly BehaviourEngine _behaviourEngine;
     private readonly AlertRepository _alertRepository;
     private readonly BehaviourRepository _behaviourRepository;
+private readonly ProcessCreationRepository _processCreationRepository;
     private readonly ConsoleDashboard _dashboard;
     private readonly ConfigurationRepository _configurationRepository;
     private readonly string _databasePath;
@@ -44,12 +45,16 @@ public class BlueGateAgent
     _configurationRepository =
         new ConfigurationRepository(_databasePath);
 
-    _behaviourRepository =
-        new BehaviourRepository(_databasePath);
+   _behaviourRepository =
+    new BehaviourRepository(_databasePath);
+
+_processCreationRepository =
+    new ProcessCreationRepository(_databasePath);
 
     _alertRepository.Initialise();
-    _configurationRepository.Initialise();
-    _behaviourRepository.Initialise();
+_configurationRepository.Initialise();
+_behaviourRepository.Initialise();
+_processCreationRepository.Initialise();
 
     _behaviourEngine =
         new BehaviourEngine(_behaviourRepository);
