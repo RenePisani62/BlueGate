@@ -24,8 +24,9 @@ private readonly ProcessCreationRepository _processCreationRepository;
     private readonly string _databasePath;
     private readonly DateTime _startedAt = DateTime.Now;
     private readonly HealthMonitor _healthMonitor;
-    private long _lastProcessedEventRecordId;
-    private const int MaxEventsPerBatch = 100;
+   private long _lastProcessedEventRecordId;
+private long _lastProcessedProcessCreationEventRecordId;
+private const int MaxEventsPerBatch = 100;
 
     
 
@@ -97,7 +98,35 @@ _processCreationRepository.Initialise();
             $"{_lastProcessedEventRecordId}");
     }
 
-    // Keep the rest of your existing Run() method here.
+    var processCreationCheckpoint =
+    _configurationRepository.GetValue(
+        "LastProcessedProcessCreationEventRecordId");
+
+if (processCreationCheckpoint is null)
+{
+    var oldestRecordId =
+        _sysmonReader.GetOldestProcessCreationEventRecordId();
+
+    _lastProcessedProcessCreationEventRecordId =
+        oldestRecordId > 0 ? oldestRecordId - 1 : 0;
+
+    _configurationRepository.SetValue(
+        "LastProcessedProcessCreationEventRecordId",
+        _lastProcessedProcessCreationEventRecordId.ToString());
+
+    Console.WriteLine(
+        $"Created process creation checkpoint at EventRecordId " +
+        $"{_lastProcessedProcessCreationEventRecordId}");
+}
+else
+{
+    _lastProcessedProcessCreationEventRecordId =
+        long.Parse(processCreationCheckpoint);
+
+    Console.WriteLine(
+        $"Loaded process creation checkpoint " +
+        $"{_lastProcessedProcessCreationEventRecordId}");
+}
 
 
     Console.WriteLine("BlueGate continuous monitoring started.");
@@ -107,11 +136,16 @@ _processCreationRepository.Initialise();
     Console.WriteLine("Press Ctrl+C to stop.");
     Console.WriteLine();
 
-    while (true)
+   while (true)
 {
-    var backlogLikelyRemaining = RunOnce();
+    var networkBacklogLikelyRemaining =
+        RunOnce();
 
-    if (!backlogLikelyRemaining)
+    var processCreationBacklogLikelyRemaining =
+        RunProcessCreationOnce();
+
+    if (!networkBacklogLikelyRemaining &&
+        !processCreationBacklogLikelyRemaining)
     {
         Thread.Sleep(5000);
     }
@@ -278,9 +312,96 @@ _processCreationRepository.Initialise();
     _dashboard.DisplayBehaviour(
         _behaviourEngine.GetTrackedProcesses());
 
-    return events.Count == MaxEventsPerBatch;
+        return events.Count == MaxEventsPerBatch;
 }
-  
+
+    private bool RunProcessCreationOnce()
+    {
+        var events = _sysmonReader.GetProcessCreationEventsAfter(
+            _lastProcessedProcessCreationEventRecordId,
+            MaxEventsPerBatch);
+
+        if (events.Count == 0)
+        {
+            return false;
+        }
+
+        var candidateCheckpoint = events.Max(
+            processEvent => processEvent.EventRecordId);
+
+        var insertedEventCount = 0;
+        var duplicateEventCount = 0;
+
+        using var connection =
+            new SqliteConnection(
+                $"Data Source={_databasePath}");
+
+        connection.Open();
+
+        using var transaction =
+            connection.BeginTransaction();
+
+        try
+        {
+            foreach (var processEvent in events)
+            {
+                var inserted =
+                    _processCreationRepository.SaveEvent(
+                        processEvent,
+                        connection,
+                        transaction);
+
+                if (inserted)
+                {
+                    insertedEventCount++;
+                }
+                else
+                {
+                    duplicateEventCount++;
+                }
+            }
+
+            _configurationRepository.SetValue(
+                "LastProcessedProcessCreationEventRecordId",
+                candidateCheckpoint.ToString(),
+                connection,
+                transaction);
+
+            transaction.Commit();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(
+                $"[Process Creation] Batch transaction failed: " +
+                $"{ex.Message}");
+
+            Console.WriteLine(
+                "[Process Creation] Agent terminating to protect " +
+                "telemetry integrity.");
+
+            throw;
+        }
+
+        _lastProcessedProcessCreationEventRecordId =
+            candidateCheckpoint;
+
+        Console.WriteLine(
+            $"[Event ID 1] Events read: {events.Count}");
+
+        Console.WriteLine(
+            $"[Event ID 1] New events committed: " +
+            $"{insertedEventCount}");
+
+        Console.WriteLine(
+            $"[Event ID 1] Duplicate events skipped: " +
+            $"{duplicateEventCount}");
+
+        Console.WriteLine(
+            $"[Event ID 1] Checkpoint updated to: " +
+            $"{_lastProcessedProcessCreationEventRecordId}");
+
+        return events.Count == MaxEventsPerBatch;
+    }
 
     private void DisplayAlert(Models.Alert alert)
     {
