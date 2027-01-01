@@ -88,7 +88,115 @@
 
         <hr />
 
-        <h3>Network Event Timeline</h3>
+<h3>Process Creation — Sysmon Event ID 1</h3>
+
+@if (Model.ProcessCreationReadFailed)
+{
+    <p class="text-danger" role="alert">
+        Unable to retrieve process creation details.
+        Consult the Server logs.
+    </p>
+}
+else if (Model.ProcessCreation is { } creation)
+{
+    <div style="overflow-x: auto;">
+        <table class="table table-striped">
+            <tbody>
+                <tr>
+                    <th scope="row">Event Record ID</th>
+                    <td>@creation.EventRecordId</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Creation Time (UTC)</th>
+                    <td>
+                        @creation.EventTime.ToString(
+                            "yyyy-MM-dd HH:mm:ss")
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Executable</th>
+                    <td>@(creation.Image ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Process ID</th>
+                    <td>@(creation.ProcessId?.ToString() ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">User</th>
+                    <td>@(creation.User ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Integrity Level</th>
+                    <td>@(creation.IntegrityLevel ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Current Directory</th>
+                    <td>@(creation.CurrentDirectory ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Parent Process GUID</th>
+                    <td>@(creation.ParentProcessGuid ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Parent Process ID</th>
+                    <td>
+                        @(creation.ParentProcessId?.ToString() ?? "Unknown")
+                    </td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Parent Executable</th>
+                    <td>@(creation.ParentImage ?? "Unknown")</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">Parent User</th>
+                    <td>@(creation.ParentUser ?? "Unknown")</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <details>
+        <summary>Process command line</summary>
+
+        <pre style="white-space: pre-wrap; overflow-wrap: anywhere;">
+@(creation.CommandLine ?? "Not recorded")</pre>
+    </details>
+
+    <details>
+        <summary>Parent process command line</summary>
+
+        <pre style="white-space: pre-wrap; overflow-wrap: anywhere;">
+@(creation.ParentCommandLine ?? "Not recorded")</pre>
+    </details>
+
+    <details>
+        <summary>Executable hashes</summary>
+
+        <pre style="white-space: pre-wrap; overflow-wrap: anywhere;">
+@(creation.Hashes ?? "Not recorded")</pre>
+    </details>
+}
+else
+{
+    <p>
+        No process creation event has been recorded
+        for this ProcessGUID.
+    </p>
+}
+
+<hr />
+
+<h3>Network Event Timeline — Sysmon Event ID 3</h3>
 
         <p>
             Displaying the latest
@@ -107,7 +215,7 @@
                             <th>Destination IP</th>
                             <th>Port</th>
                             <th>Protocol</th>
-                            <th>Event ID</th>
+                            <th>Event Record ID</th>
                         </tr>
                     </thead>
 

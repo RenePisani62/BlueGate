@@ -273,5 +273,124 @@ public IReadOnlyList<BehaviourNetworkEvent> GetEventsByProcessGuid(
 
     return events;
 }
+public ProcessCreationDetails? GetProcessCreationByProcessGuid(
+    string processGuid)
+{
+    if (string.IsNullOrWhiteSpace(processGuid))
+    {
+        return null;
+    }
+
+    var connectionString =
+        _configuration.GetConnectionString(
+            "BlueGateDatabase");
+
+    using var connection =
+        new SqliteConnection(connectionString);
+
+    connection.Open();
+
+    using var command =
+        connection.CreateCommand();
+
+    command.CommandText = """
+        SELECT
+            EventRecordId,
+            EventTime,
+            ProcessGuid,
+            ProcessId,
+            ProcessName,
+            Image,
+            CommandLine,
+            CurrentDirectory,
+            User,
+            IntegrityLevel,
+            Hashes,
+            ParentProcessGuid,
+            ParentProcessId,
+            ParentImage,
+            ParentCommandLine,
+            ParentUser
+        FROM ProcessCreationEvents
+        WHERE ProcessGuid = $processGuid
+        ORDER BY EventRecordId DESC
+        LIMIT 1;
+        """;
+
+    command.Parameters.AddWithValue(
+        "$processGuid",
+        processGuid);
+
+    using var reader =
+        command.ExecuteReader();
+
+    if (!reader.Read())
+    {
+        return null;
+    }
+
+    return new ProcessCreationDetails
+    {
+        EventRecordId = reader.GetInt64(0),
+
+        EventTime = DateTimeOffset.Parse(
+            reader.GetString(1),
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal)
+            .ToUniversalTime(),
+
+        ProcessGuid = reader.GetString(2),
+
+        ProcessId = reader.IsDBNull(3)
+            ? null
+            : reader.GetInt32(3),
+
+        ProcessName = reader.GetString(4),
+
+        Image = reader.IsDBNull(5)
+            ? null
+            : reader.GetString(5),
+
+        CommandLine = reader.IsDBNull(6)
+            ? null
+            : reader.GetString(6),
+
+        CurrentDirectory = reader.IsDBNull(7)
+            ? null
+            : reader.GetString(7),
+
+        User = reader.IsDBNull(8)
+            ? null
+            : reader.GetString(8),
+
+        IntegrityLevel = reader.IsDBNull(9)
+            ? null
+            : reader.GetString(9),
+
+        Hashes = reader.IsDBNull(10)
+            ? null
+            : reader.GetString(10),
+
+        ParentProcessGuid = reader.IsDBNull(11)
+            ? null
+            : reader.GetString(11),
+
+        ParentProcessId = reader.IsDBNull(12)
+            ? null
+            : reader.GetInt32(12),
+
+        ParentImage = reader.IsDBNull(13)
+            ? null
+            : reader.GetString(13),
+
+        ParentCommandLine = reader.IsDBNull(14)
+            ? null
+            : reader.GetString(14),
+
+        ParentUser = reader.IsDBNull(15)
+            ? null
+            : reader.GetString(15)
+    };
+}
 
 }

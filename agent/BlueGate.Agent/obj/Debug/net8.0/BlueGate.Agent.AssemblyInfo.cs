@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BlueGate.Agent")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3a20c87ac8ed8426eb99c31e9355e51b5c46f426")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+04c09ed56f4ad166406e73437997e7869f623164")]
 [assembly: System.Reflection.AssemblyProductAttribute("BlueGate.Agent")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BlueGate.Agent")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
