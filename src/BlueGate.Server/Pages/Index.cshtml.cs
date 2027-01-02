@@ -29,10 +29,27 @@ public class IndexModel : PageModel
         private set;
     } = Array.Empty<ProcessContext>();
 
-    public void OnGet()
-    {
-        Health = _healthStatusProvider.GetStatus();
+    public int? Pid { get; private set; }
 
-        Processes = _behaviourRepository.GetAll();
-    }
+public IReadOnlyList<ProcessContext> VisibleProcesses
+{
+    get;
+    private set;
+} = Array.Empty<ProcessContext>();
+
+   public void OnGet(int? pid)
+{
+    Pid = pid;
+
+    Health = _healthStatusProvider.GetStatus();
+
+    Processes = _behaviourRepository.GetAll();
+
+    VisibleProcesses = Processes
+        .Where(process =>
+            !Pid.HasValue ||
+            process.ProcessId == Pid.Value)
+        .Take(20)
+        .ToList();
+}
 }

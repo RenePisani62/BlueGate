@@ -351,14 +351,36 @@ else
                         connection,
                         transaction);
 
-                if (inserted)
-                {
-                    insertedEventCount++;
-                }
-                else
-                {
-                    duplicateEventCount++;
-                }
+                if (!inserted)
+{
+    duplicateEventCount++;
+    continue;
+}
+
+var processContext =
+    _behaviourEngine.ObserveProcessCreation(
+        processEvent,
+        connection,
+        transaction);
+
+if (processContext is null)
+{
+    throw new InvalidOperationException(
+        $"Unable to establish process context " +
+        $"for EventRecordId {processEvent.EventRecordId}.");
+}
+
+if (!_behaviourRepository.Save(
+    processContext,
+    connection,
+    transaction))
+{
+    throw new InvalidOperationException(
+        $"Failed to persist behavioural state " +
+        $"for {processContext.ProcessGuid}.");
+}
+
+insertedEventCount++;
             }
 
             _configurationRepository.SetValue(

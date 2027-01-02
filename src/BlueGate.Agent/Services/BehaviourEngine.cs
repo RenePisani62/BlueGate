@@ -93,10 +93,17 @@ context = connection is not null
         // Process the current network event.
         context.NetworkEventCount++;
 
-        if (networkEvent.TimeCreated > context.LastSeen)
-        {
-            context.LastSeen = networkEvent.TimeCreated;
-        }
+        if (networkEvent.TimeCreated.ToUniversalTime() <
+    context.StartTime.ToUniversalTime())
+{
+    context.StartTime = networkEvent.TimeCreated;
+}
+
+if (networkEvent.TimeCreated.ToUniversalTime() >
+    context.LastSeen.ToUniversalTime())
+{
+    context.LastSeen = networkEvent.TimeCreated;
+}
 
         UpdateConfidence(context);
 
@@ -110,6 +117,72 @@ context = connection is not null
 
         return context;
     }
+
+    public ProcessContext? ObserveProcessCreation(
+    SysmonProcessCreationEvent processEvent,
+    SqliteConnection connection,
+    SqliteTransaction? transaction)
+{
+    ArgumentNullException.ThrowIfNull(processEvent);
+
+    if (string.IsNullOrWhiteSpace(processEvent.ProcessGuid))
+    {
+        return null;
+    }
+
+    if (!_processes.TryGetValue(
+        processEvent.ProcessGuid,
+        out var context))
+    {
+        context = _behaviourRepository.GetByProcessGuid(
+            processEvent.ProcessGuid,
+            connection,
+            transaction);
+    }
+
+    var processName =
+        !string.IsNullOrWhiteSpace(processEvent.ProcessName)
+            ? processEvent.ProcessName
+            : processEvent.Image ?? string.Empty;
+
+    if (context is null)
+    {
+        context = new ProcessContext
+        {
+            ProcessGuid = processEvent.ProcessGuid,
+            ProcessId = processEvent.ProcessId,
+            ProcessName = processName,
+            StartTime = processEvent.TimeCreated,
+            LastSeen = processEvent.TimeCreated,
+            NetworkEventCount = 0,
+            Confidence = 0
+        };
+    }
+    else
+    {
+        context.ProcessId =
+            processEvent.ProcessId ?? context.ProcessId;
+
+        if (!string.IsNullOrWhiteSpace(processName))
+        {
+            context.ProcessName = processName;
+        }
+
+        if (processEvent.TimeCreated.ToUniversalTime() <
+            context.StartTime.ToUniversalTime())
+        {
+            context.StartTime = processEvent.TimeCreated;
+        }
+
+        if (processEvent.TimeCreated.ToUniversalTime() >
+            context.LastSeen.ToUniversalTime())
+        {
+            context.LastSeen = processEvent.TimeCreated;
+        }
+    }
+
+    return context;
+}
 
     private static bool IsPowerShell(string processName)
     {
